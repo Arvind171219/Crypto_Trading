@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold & BTC — Liquidity Sweep Strategy</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #FFB800;
+    --gold-dim: #c98f00;
+    --btc: #F7931A;
+    --green: #00C896;
+    --red: #FF3D5A;
+    --bg: #080810;
+    --surface: #0e0e1c;
+    --surface2: #14142a;
+    --border: #1e1e3a;
+    --text: #d4d4e8;
+    --muted: #666688;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    padding: 60px 24px 40px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 50%, #FFB80012 0%, transparent 70%),
+      radial-gradient(ellipse 60% 50% at 80% 50%, #F7931A0e 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(42px, 10vw, 88px);
+    line-height: 0.95;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, #FFB800 0%, #F7931A 50%, #ff6b35 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 16px;
+  }
+  .subtitle {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 3px;
+  }
+  .tags {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+  .tag {
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+  }
+  .tag.gold { border-color: #FFB80044; color: var(--gold); }
+  .tag.btc  { border-color: #F7931A44; color: var(--btc); }
+  .tag.tf   { border-color: #00C89644; color: var(--green); }
+
+  /* ── NAV TABS ── */
+  nav {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav button {
+    flex-shrink: 0;
+    padding: 14px 22px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  nav button.active {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+  nav button:hover:not(.active) { color: var(--text); }
+
+  /* ── LAYOUT ── */
+  main { max-width: 800px; margin: 0 auto; padding: 32px 20px 80px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 22px;
+    margin-bottom: 14px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: #2e2e4a; }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .num {
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #FFB800, #F7931A);
+    color: #000;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .card-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+  }
+  .card p { color: #aab; font-size: 13.5px; line-height: 1.7; }
+
+  /* ── SECTION TITLES ── */
+  .sec-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    letter-spacing: 3px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .sec-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-bottom: 28px;
+  }
+
+  /* ── VISUAL CHART ── */
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+  .chart-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── SETUP GRID ── */
+  .setup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 540px) { .setup-grid { grid-template-columns: 1fr; } }
+
+  .setup-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .setup-box.green { border-left: 3px solid var(--green); }
+  .setup-box.red   { border-left: 3px solid var(--red); }
+
+  .setup-box .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .setup-box.green .label { color: var(--green); }
+  .setup-box.red   .label { color: var(--red); }
+
+  .setup-box li {
+    list-style: none;
+    font-size: 12.5px;
+    color: #aab;
+    padding: 4px 0;
+    border-bottom: 1px solid #1a1a30;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    line-height: 1.5;
+  }
+  .setup-box li:last-child { border-bottom: none; }
+  .setup-box.green li::before { content: '▸'; color: var(--green); flex-shrink: 0; margin-top: 1px; }
+  .setup-box.red   li::before { content: '▸'; color: var(--red);   flex-shrink: 0; margin-top: 1px; }
+
+  /* ── INDICATORS ── */
+  .indicator-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 14px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .ind-icon {
+    width: 44px; height: 44px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .ind-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .ind-role {
+    font-size: 12px;
+    color: var(--green);
+    font-style: italic;
+    margin-bottom: 6px;
+  }
+  .ind-desc { font-size: 13px; color: #aab; line-height: 1.6; }
+  .ind-setting {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 10px;
+    background: #FFB80015;
+    border: 1px solid #FFB80033;
+    border-radius: 3px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+
+  /* ── CHECKLIST ── */
+  .checklist { list-style: none; }
+  .checklist li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: #aab;
+    line-height: 1.5;
+  }
+  .checklist li:last-child { border-bottom: none; }
+  .check-box {
+    width: 18px; height: 18px;
+    border: 1.5px solid var(--muted);
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: all 0.2s;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+  .check-box.checked {
+    background: var(--green);
+    border-color: var(--green);
+    color: #000;
+  }
+
+  /* ── RULES ── */
+  .rule-card {
+    display: flex;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    align-items: flex-start;
+  }
+  .rule-icon { font-size: 22px; flex-shrink: 0; line-height: 1; margin-top: 2px; }
+  .rule-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .rule-desc { font-size: 13px; color: #aab; line-height: 1.6; }
+
+  /* ── ASSET CARDS ── */
+  .asset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+  @media (max-width: 480px) { .asset-grid { grid-template-columns: 1fr; } }
+
+  .asset-card {
+    border-radius: 8px;
+    padding: 18px;
+    border: 1px solid;
+  }
+  .asset-card.gold-card { background: #FFB80008; border-color: #FFB80030; }
+  .asset-card.btc-card  { background: #F7931A08; border-color: #F7931A30; }
+
+  .asset-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+  .gold-card .asset-name { color: var(--gold); }
+  .btc-card  .asset-name { color: var(--btc); }
+
+  .asset-list { list-style: none; }
+  .asset-list li {
+    font-size: 12.5px;
+    color: #aab;
+    padding: 5px 0;
+    border-bottom: 1px solid #ffffff08;
+    display: flex;
+    gap: 8px;
+    line-height: 1.5;
+  }
+  .asset-list li:last-child { border-bottom: none; }
+  .gold-card .asset-list li::before { content: '◆'; color: var(--gold); font-size: 7px; margin-top: 5px; flex-shrink: 0; }
+  .btc-card  .asset-list li::before { content: '◆'; color: var(--btc);  font-size: 7px; margin-top: 5px; flex-shrink: 0; }
+
+  /* ── TIMEFRAME SPLIT ── */
+  .tf-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 480px) { .tf-row { grid-template-columns: 1fr; } }
+
+  .tf-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    text-align: center;
+  }
+  .tf-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .tf-role {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .tf-points { list-style: none; text-align: left; }
+  .tf-points li {
+    font-size: 12px;
+    color: #99a;
+    padding: 3px 0;
+    display: flex;
+    gap: 7px;
+  }
+  .tf-points li::before { content: '—'; color: var(--muted); flex-shrink: 0; }
+
+  /* ── DISCLAIMER ── */
+  .disclaimer {
+    background: #FF3D5A08;
+    border: 1px solid #FF3D5A22;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-top: 28px;
+    font-size: 12px;
+    color: #887;
+    line-height: 1.6;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .section.active .card,
+  .section.active .rule-card,
+  .section.active .indicator-card,
+  .section.active .asset-card,
+  .section.active .chart-wrap,
+  .section.active .setup-grid,
+  .section.active .tf-row {
+    animation: fadeUp 0.35s ease both;
+  }
+  .section.active .card:nth-child(2) { animation-delay: 0.05s; }
+  .section.active .card:nth-child(3) { animation-delay: 0.10s; }
+  .section.active .card:nth-child(4) { animation-delay: 0.15s; }
+  .section.active .card:nth-child(5) { animation-delay: 0.20s; }
+  .section.active .card:nth-child(6) { animation-delay: 0.25s; }
+  .section.active .indicator-card:nth-child(2) { animation-delay: 0.06s; }
+  .section.active .indicator-card:nth-child(3) { animation-delay: 0.12s; }
+  .section.active .indicator-card:nth-child(4) { animation-delay: 0.18s; }
+
+  /* Reset btn */
+  .reset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-top: 14px;
+    transition: all 0.2s;
+  }
+  .reset-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+
+  .highlight {
+    background: #FFB80015;
+    border: 1px solid #FFB80030;
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--gold);
+    line-height: 1.7;
+    margin: 16px 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Complete Trading System · 2024</div>
+  <h1>LIQUIDITY<br>SWEEP<br>STRATEGY</h1>
+  <div class="subtitle">Supply & Demand · Smart Money Concept</div>
+  <div class="tags">
+    <span class="tag gold">GOLD / XAUUSD</span>
+    <span class="tag btc">BITCOIN / BTCUSD</span>
+    <span class="tag tf">1 MIN</span>
+    <span class="tag tf">5 MIN</span>
+  </div>
+</header>
+
+<nav id="nav">
+  <button class="active" onclick="show('concept',this)">CONCEPT</button>
+  <button onclick="show('timeframes',this)">TIMEFRAMES</button>
+  <button onclick="show('indicators',this)">INDICATORS</button>
+  <button onclick="show('long',this)">LONG SETUP</button>
+  <button onclick="show('short',this)">SHORT SETUP</button>
+  <button onclick="show('assets',this)">GOLD vs BTC</button>
+  <button onclick="show('checklist',this)">CHECKLIST</button>
+  <button onclick="show('rules',this)">RULES</button>
+</nav>
+
+<main>
+
+  <!-- ═══ CONCEPT ═══ -->
+  <section class="section active" id="concept">
+    <div class="sec-title">THE CONCEPT</div>
+    <div class="sec-sub">WHAT IS THIS STRATEGY & WHY IT WORKS</div>
+
+    <div class="chart-wrap">
+      <div class="chart-label">VISUAL — HOW A SWEEP LOOKS</div>
+      <svg viewBox="0 0 600 240" style="width:100%;height:auto;">
+        <!-- grid -->
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1a1a30" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+        <rect width="600" height="240" fill="url(#grid)"/>
+
+        <!-- Supply zone -->
+        <rect x="0" y="18" width="600" height="22" fill="#FF3D5A" opacity="0.08"/>
+        <line x1="0" y1="18" x2="600" y2="18" stroke="#FF3D5A" stroke-width="1" stroke-dasharray="4,4" opacity="0.5"/>
+        <line x1="0" y1="40" x2="600" y2="40" stroke="#FF3D5A" stroke-width="0.5" opacity="0.3"/>
+        <text x="8" y="33" fill="#FF3D5A" font-family="monospace" font-size="9" opacity="0.9">SUPPLY ZONE</text>
+
+        <!-- Demand zone -->
+        <rect x="0" y="200" width="600" height="22" fill="#00C896" opacity="0.08"/>
+        <line x1="0" y1="200" x2="600" y2="200" stroke="#00C896" stroke-width="1" stroke-dasharray="4,4" opacity="0.5"/>
+        <line x1="0" y1="222" x2="600" y2="222" stroke="#00C896" stroke-width="0.5" opacity="0.3"/>
+        <text x="8" y="214" fill="#00C896" font-family="monospace" font-size="9" opacity="0.9">DEMAND ZONE</text>
+
+        <!-- Swing high label -->
+        <line x1="0" y1="55" x2="600" y2="55" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="2,6" opacity="0.15"/>
+        <text x="8" y="51" fill="#ffffff" font-family="monospace" font-size="8" opacity="0.4">SWING HIGH</text>
+
+        <!-- Swing low label -->
+        <line x1="0" y1="185" x2="600" y2="185" stroke="#ffffff" stroke-width="0.5" stroke-dasharray="2,6" opacity="0.15"/>
+        <text x="8" y="181" fill="#ffffff" font-family="monospace" font-size="8" opacity="0.4">SWING LOW</text>
+
+        <!-- Candles: uptrend then sweep high -->
+        <!-- candle helper: x, open, close (lower=higher on chart bc svg), wick_top, wick_bottom -->
+        <!-- Phase 1: uptrend -->
+        <g opacity="0.9">
+          <!-- c1 -->
+          <line x1="30" y1="185" x2="30" y2="150" stroke="#00C896" stroke-width="1"/>
+          <rect x="24" y="162" width="12" height="20" fill="#00C896" rx="1"/>
+          <!-- c2 -->
+          <line x1="55" y1="175" x2="55" y2="138" stroke="#00C896" stroke-width="1"/>
+          <rect x="49" y="148" width="12" height="22" fill="#00C896" rx="1"/>
+          <!-- c3 -->
+          <line x1="80" y1="168" x2="80" y2="128" stroke="#00C896" stroke-width="1"/>
+          <rect x="74" y="138" width="12" height="24" fill="#00C896" rx="1"/>
+          <!-- c4 -->
+          <line x1="105" y1="160" x2="105" y2="118" stroke="#00C896" stroke-width="1"/>
+          <rect x="99" y="128" width="12" height="26" fill="#00C896" rx="1"/>
+          <!-- c5 -->
+          <line x1="130" y1="148" x2="130" y2="108" stroke="#00C896" stroke-width="1"/>
+          <rect x="124" y="118" width="12" height="25" fill="#00C896" rx="1"/>
+          <!-- c6 -->
+          <line x1="155" y1="140" x2="155" y2="98" stroke="#00C896" stroke-width="1"/>
+          <rect x="149" y="108" width="12" height="26" fill="#00C896" rx="1"/>
+        </g>
+
+        <!-- Phase 2: sweep high (wick into supply) -->
+        <g>
+          <line x1="185" y1="10" x2="185" y2="85" stroke="#FF3D5A" stroke-width="1.5"/>
+          <rect x="179" y="72" width="12" height="28" fill="#FF3D5A" rx="1" opacity="0.9"/>
+          <!-- SWEEP label -->
+          <text x="198" y="16" fill="#FF3D5A" font-family="monospace" font-size="9" font-weight="bold">← SWEEP HIGH</text>
+          <text x="198" y="27" fill="#FF3D5A" font-family="monospace" font-size="8" opacity="0.7">(stop hunt)</text>
+        </g>
+
+        <!-- Phase 3: rejection & downtrend -->
+        <g opacity="0.9">
+          <!-- bearish candles -->
+          <line x1="210" y1="75" x2="210" y2="110" stroke="#FF3D5A" stroke-width="1"/>
+          <rect x="204" y="78" width="12" height="25" fill="#FF3D5A" rx="1"/>
+          <line x1="235" y1="95" x2="235" y2="130" stroke="#FF3D5A" stroke-width="1"/>
+          <rect x="229" y="98" width="12" height="27" fill="#FF3D5A" rx="1"/>
+          <line x1="260" y1="115" x2="260" y2="148" stroke="#FF3D5A" stroke-width="1"/>
+          <rect x="254" y="118" width="12" height="24" fill="#FF3D5A" rx="1"/>
+        </g>
+
+        <!-- Phase 4: sweep low (wick into demand) -->
+        <g>
+          <line x1="290" y1="142" x2="290" y2="228" stroke="#00C896" stroke-width="1.5"/>
+          <rect x="284" y="142" width="12" height="28" fill="#00C896" rx="1" opacity="0.9"/>
+          <text x="305" y="228" fill="#00C896" font-family="monospace" font-size="9" font-weight="bold">← SWEEP LOW</text>
+          <text x="305" y="239" fill="#00C896" font-family="monospace" font-size="8" opacity="0.7">(stop hunt)</text>
+        </g>
+
+        <!-- Phase 5: reversal up -->
+        <g>
+          <!-- entry marker -->
+          <circle cx="320" cy="158" r="5" fill="#FFB800" opacity="0.9"/>
+          <text x="332" y="155" fill="#FFB800" font-family="monospace" font-size="9" font-weight="bold">ENTRY ↑</text>
+          <!-- candles up -->
+          <line x1="320" y1="168" x2="320" y2="135" stroke="#00C896" stroke-width="1"/>
+          <rect x="314" y="148" width="12" height="18" fill="#00C896" rx="1" opacity="0.9"/>
+          <line x1="345" y1="155" x2="345" y2="118" stroke="#00C896" stroke-width="1"/>
+          <rect x="339" y="130" width="12" height="22" fill="#00C896" rx="1" opacity="0.9"/>
+          <line x1="370" y1="138" x2="370" y2="102" stroke="#00C896" stroke-width="1"/>
+          <rect x="364" y="115" width="12" height="20" fill="#00C896" rx="1" opacity="0.9"/>
+          <line x1="395" y1="118" x2="395" y2="85" stroke="#00C896" stroke-width="1"/>
+          <rect x="389" y="98" width="12" height="18" fill="#00C896" rx="1" opacity="0.9"/>
+          <line x1="420" y1="100" x2="420" y2="68" stroke="#00C896" stroke-width="1"/>
+          <rect x="414" y="80" width="12" height="18" fill="#00C896" rx="1" opacity="0.9"/>
+          <!-- TP marker -->
+          <line x1="440" y1="55" x2="560" y2="55" stroke="#FFB800" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>
+          <text x="448" y="50" fill="#FFB800" font-family="monospace" font-size="9">TP ZONE</text>
+        </g>
+
+        <!-- SL line -->
+        <line x1="290" y1="230" x2="480" y2="230" stroke="#FF3D5A" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+        <text x="395" y="238" fill="#FF3D5A" font-family="monospace" font-size="9" opacity="0.8">SL</text>
+      </svg>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">1</div>
+        <div class="card-title">What is a Liquidity Sweep?</div>
+      </div>
+      <p>Banks and institutions need massive order volume to fill their positions. They push price above swing highs (to trigger buy-stop orders) or below swing lows (to trigger sell-stop orders). This "sweeps" the liquidity. Once filled, they reverse price. <strong style="color:#e8e8f0;">You trade the reversal — not the breakout.</strong></p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">2</div>
+        <div class="card-title">What is a Supply & Demand Zone?</div>
+      </div>
+      <p><strong style="color:#e8e8f0;">Demand Zone:</strong> A price area where strong buying occurred. You see a sharp rally AWAY from a base. The base candles = your zone. Price tends to bounce here again.<br><br>
+      <strong style="color:#e8e8f0;">Supply Zone:</strong> A price area where strong selling occurred. You see a sharp drop away from a base. The base = your zone. Price tends to reject here again.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">3</div>
+        <div class="card-title">Why Does This Work on Gold & BTC?</div>
+      </div>
+      <p>Both assets are heavily traded by institutions during specific sessions. Gold has programmatic sweeps during London and NY open. BTC has sweeps around funding rate resets and major session opens. These create <strong style="color:#e8e8f0;">predictable, repeatable sweep patterns</strong> that you can exploit on 1M/5M charts.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">4</div>
+        <div class="card-title">The Golden Rule</div>
+      </div>
+      <p style="color: #FFB800; font-size: 14px; font-style: italic;">"Price sweeps liquidity to fill institutional orders, then moves to the next liquidity pool. Your job is to wait for the sweep, confirm the reversal, and ride the institutional flow."</p>
+    </div>
+  </section>
+
+  <!-- ═══ TIMEFRAMES ═══ -->
+  <section class="section" id="timeframes">
+    <div class="sec-title">TIMEFRAMES</div>
+    <div class="sec-sub">HOW TO USE 5M AND 1M TOGETHER</div>
+
+    <div class="highlight">
+      📐 The 5M chart is your MAP. The 1M chart is your TRIGGER.<br>
+      Never use them alone — they work together.
+    </div>
+
+    <div class="tf-row">
+      <div class="tf-card">
+        <div class="tf-label">5 MIN</div>
+        <div class="tf-role">The Analysis Chart</div>
+        <ul class="tf-points">
+          <li>Mark swing highs & lows</li>
+          <li>Draw supply & demand zones</li>
+          <li>Identify where sweeps happened</li>
+          <li>See the bigger structure</li>
+          <li>Confirm trend direction</li>
+        </ul>
+      </div>
+      <div class="tf-card">
+        <div class="tf-label">1 MIN</div>
+        <div class="tf-role">The Entry Chart</div>
+        <ul class="tf-points">
+          <li>Watch for sweep confirmation</li>
+          <li>Look for rejection candles</li>
+          <li>Time your exact entry</li>
+          <li>Set tight stop-loss</li>
+          <li>Monitor trade progress</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">1</div>
+        <div class="card-title">Step-by-Step Timeframe Workflow</div>
+      </div>
+      <p>
+        <strong style="color:#FFB800;">Step 1 (5M):</strong> Every morning, mark the previous session's swing highs and swing lows. These are your key liquidity levels.<br><br>
+        <strong style="color:#FFB800;">Step 2 (5M):</strong> Draw your supply and demand zones. Look for areas where price left quickly (strong impulse move). The origin = your zone.<br><br>
+        <strong style="color:#FFB800;">Step 3 (5M):</strong> Watch for price to approach a key level. Wait — do NOT enter yet.<br><br>
+        <strong style="color:#FFB800;">Step 4 (1M):</strong> Switch to 1M when price reaches within 3–5 pips (Gold) or 0.1–0.2% (BTC) of the level.<br><br>
+        <strong style="color:#FFB800;">Step 5 (1M):</strong> Watch for the wick to spike BEYOND the level (the sweep), then a strong reversal candle forms BACK inside the zone.<br><br>
+        <strong style="color:#FFB800;">Step 6 (1M):</strong> Enter on the close of the confirmation candle or a small pullback.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">2</div>
+        <div class="card-title">Timeframe Dos & Don'ts</div>
+      </div>
+      <p>
+        ✅ <strong style="color:#00C896;">DO:</strong> Always mark zones on 5M first, then drop to 1M for entry<br>
+        ✅ <strong style="color:#00C896;">DO:</strong> Use 5M to confirm trend direction before every trade<br>
+        ✅ <strong style="color:#00C896;">DO:</strong> Switch back to 5M periodically to see how price is behaving<br><br>
+        ❌ <strong style="color:#FF3D5A;">DON'T:</strong> Trade on 1M without 5M context — you'll overtrade<br>
+        ❌ <strong style="color:#FF3D5A;">DON'T:</strong> Ignore zones just because price is moving fast on 1M<br>
+        ❌ <strong style="color:#FF3D5A;">DON'T:</strong> Use 15M or higher — you'll miss entries or entries will be too late
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ INDICATORS ═══ -->
+  <section class="section" id="indicators">
+    <div class="sec-title">INDICATORS</div>
+    <div class="sec-sub">OPTIONAL BUT POWERFUL CONFIRMATION TOOLS</div>
+
+    <div class="highlight">
+      💡 This strategy works WITHOUT indicators. Price action + zones + sweeps is enough.<br>
+      But these 3 indicators add strong confirmation and reduce false signals significantly.
+    </div>
+
+    <div class="indicator-card">
+      <div class="ind-icon">📊</div>
+      <div>
+        <div class="ind-name">EMA 20 & EMA 50</div>
+        <div class="ind-role">Trend Filter — Most Important</div>
+        <div class="ind-desc">Use on the 5M chart only. When price is above EMA 20 and EMA 50, only look for LONG setups from demand zones. When below both EMAs, only look for SHORT setups from supply zones. This single filter eliminates 40% of losing trades by keeping you in the right direction.</div>
+        <span class="ind-setting">5M CHART · EMA 20 (orange) + EMA 50 (white)</span>
+      </div>
+    </div>
+
+    <div class="indicator-card">
+      <div class="ind-icon">📈</div>
+      <div>
+        <div class="ind-name">RSI (Relative Strength Index)</div>
+        <div class="ind-role">Sweep Confirmation Tool</div>
+        <div class="ind-desc">Apply on 1M chart. When price sweeps a low and RSI is below 30 (oversold), it strongly confirms the sweep is real and reversal is likely. When price sweeps a high and RSI is above 70 (overbought), confirms bearish reversal. Do NOT use RSI to find entries — only use it as a confirmation after you already see the sweep on the chart.</div>
+        <span class="ind-setting">1M CHART · RSI 14 · OB: 70 · OS: 30</span>
+      </div>
+    </div>
+
+    <div class="indicator-card">
+      <div class="ind-icon">🔊</div>
+      <div>
+        <div class="ind-name">Volume</div>
+        <div class="ind-role">Sweep Validation</div>
+        <div class="ind-desc">A true liquidity sweep almost always happens on a spike in volume. If price breaks a swing high/low but volume is LOW or flat — it may not be a real sweep, and there's a risk of a genuine breakout. A sweep candle should have noticeably higher volume than the previous 5–10 candles. If volume is absent, reduce your position size or skip the trade.</div>
+        <span class="ind-setting">1M CHART · Default Volume · No settings needed</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">★</div>
+        <div class="card-title">Indicator Combination Rule</div>
+      </div>
+      <p>
+        For maximum confidence, look for ALL THREE to align:<br><br>
+        <strong style="color:#FFB800;">LONG:</strong> Price in demand zone + sweep of low + RSI &lt;30 + volume spike + price above EMA 20/50 on 5M = <strong style="color:#00C896;">Highest probability long</strong><br><br>
+        <strong style="color:#FFB800;">SHORT:</strong> Price in supply zone + sweep of high + RSI &gt;70 + volume spike + price below EMA 20/50 on 5M = <strong style="color:#FF3D5A;">Highest probability short</strong><br><br>
+        Even 2 out of 3 confirmations is acceptable. With only 1, consider skipping or halving position size.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ LONG SETUP ═══ -->
+  <section class="section" id="long">
+    <div class="sec-title">LONG SETUP</div>
+    <div class="sec-sub">DEMAND ZONE + SWEEP LOW → BUY</div>
+
+    <div class="setup-grid">
+      <div class="setup-box green">
+        <div class="label">5 Min — Analysis</div>
+        <ul>
+          <li>Identify recent swing low (the liquidity pool)</li>
+          <li>Draw demand zone below swing low</li>
+          <li>Confirm EMA: price near or above EMA 20</li>
+          <li>Mark the level — now just wait</li>
+        </ul>
+      </div>
+      <div class="setup-box green">
+        <div class="label">1 Min — Execution</div>
+        <ul>
+          <li>Price spikes BELOW the swing low (sweep)</li>
+          <li>Check RSI &lt;30 on 1M for confirmation</li>
+          <li>Wait for strong bullish candle to close back above the low</li>
+          <li>Volume spike present on the sweep candle</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">→</div>
+        <div class="card-title">Entry, Stop Loss & Take Profit</div>
+      </div>
+      <p>
+        <strong style="color:#00C896;">ENTRY:</strong> Enter BUY at the close of the bullish confirmation candle on 1M. Alternatively, set a limit order at the top of the demand zone.<br><br>
+        <strong style="color:#FF3D5A;">STOP LOSS:</strong> Place SL 2–3 pips (Gold) or 0.1% (BTC) below the LOWEST wick of the sweep candle. This is below where all the stop-losses already got triggered, meaning price has no reason to go there again.<br><br>
+        <strong style="color:#FFB800;">TAKE PROFIT:</strong><br>
+        — TP1: Nearest swing high on 5M (partial close 50%)<br>
+        — TP2: Next significant supply zone or previous day high<br>
+        — Move SL to break-even once TP1 is hit<br><br>
+        <strong style="color:#aab;">TARGET RISK-REWARD: Minimum 1:2. Ideal 1:3 or better.</strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">✓</div>
+        <div class="card-title">What a Perfect Long Looks Like</div>
+      </div>
+      <p>
+        Price has been in a small downtrend on 5M, approaching a well-defined demand zone. The zone was formed when price previously dropped fast, then reversed sharply. EMAs on 5M are still pointing upward — this is just a retracement.<br><br>
+        On 1M: price drops INTO the demand zone, wicks 3 pips below the swing low (sweep), RSI touches 28, volume is 2x the average. Then a large bullish engulfing candle forms and closes back above the swing low.<br><br>
+        You enter at the close of that engulfing candle. SL goes 2 pips below the wick. Price then rallies to the next swing high — your TP. Clean 1:3 trade.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ SHORT SETUP ═══ -->
+  <section class="section" id="short">
+    <div class="sec-title">SHORT SETUP</div>
+    <div class="sec-sub">SUPPLY ZONE + SWEEP HIGH → SELL</div>
+
+    <div class="setup-grid">
+      <div class="setup-box red">
+        <div class="label">5 Min — Analysis</div>
+        <ul>
+          <li>Identify recent swing high (the liquidity pool)</li>
+          <li>Draw supply zone above swing high</li>
+          <li>Confirm EMA: price near or below EMA 20</li>
+          <li>Mark the level — now just wait</li>
+        </ul>
+      </div>
+      <div class="setup-box red">
+        <div class="label">1 Min — Execution</div>
+        <ul>
+          <li>Price spikes ABOVE the swing high (sweep)</li>
+          <li>Check RSI &gt;70 on 1M for confirmation</li>
+          <li>Wait for strong bearish candle to close back below the high</li>
+          <li>Volume spike present on the sweep candle</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">→</div>
+        <div class="card-title">Entry, Stop Loss & Take Profit</div>
+      </div>
+      <p>
+        <strong style="color:#00C896;">ENTRY:</strong> Enter SELL at the close of the bearish confirmation candle on 1M. Alternatively, set a limit order at the bottom of the supply zone.<br><br>
+        <strong style="color:#FF3D5A;">STOP LOSS:</strong> Place SL 2–3 pips (Gold) or 0.1% (BTC) above the HIGHEST wick of the sweep candle. All buy-stops were already triggered there — no reason for price to return.<br><br>
+        <strong style="color:#FFB800;">TAKE PROFIT:</strong><br>
+        — TP1: Nearest swing low on 5M (partial close 50%)<br>
+        — TP2: Next significant demand zone or previous day low<br>
+        — Move SL to break-even once TP1 is hit<br><br>
+        <strong style="color:#aab;">TARGET RISK-REWARD: Minimum 1:2. Ideal 1:3 or better.</strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">✓</div>
+        <div class="card-title">What a Perfect Short Looks Like</div>
+      </div>
+      <p>
+        Gold is in a mild uptrend on 5M but approaching a strong supply zone formed last week. Price has been grinding up slowly. EMAs are starting to flatten.<br><br>
+        On 1M: price reaches into the supply zone, pushes 4 pips above the swing high, RSI hits 74, and volume is spiking. A large bearish engulfing candle forms that closes back below the swing high within 2 minutes of the sweep.<br><br>
+        You enter short at the close of that engulfing candle. SL goes 3 pips above the sweep wick. Price drops to the next demand zone — clean 1:2.5 trade.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ ASSETS ═══ -->
+  <section class="section" id="assets">
+    <div class="sec-title">GOLD vs BITCOIN</div>
+    <div class="sec-sub">KEY DIFFERENCES TO KNOW</div>
+
+    <div class="asset-grid">
+      <div class="asset-card gold-card">
+        <div class="asset-name">GOLD</div>
+        <ul class="asset-list">
+          <li>Trade London open (3–6 AM EST) and NY open (8–11 AM EST)</li>
+          <li>Sweeps are fast — often 3–8 pips beyond the level</li>
+          <li>Use limit orders at zone, not market orders</li>
+          <li>Spread is wider during off-hours — avoid Asian session</li>
+          <li>News (CPI, NFP, Fed) causes false sweeps — avoid news times</li>
+          <li>SL: 3–5 pips behind sweep wick</li>
+          <li>Typical RR achievable: 1:2 to 1:4</li>
+        </ul>
+      </div>
+      <div class="asset-card btc-card">
+        <div class="asset-name">BITCOIN</div>
+        <ul class="asset-list">
+          <li>Best sessions: 8–11 AM EST and 7–10 PM EST (crypto active)</li>
+          <li>Sweeps can extend 0.1–0.4% beyond the level</li>
+          <li>Give zones slightly more room (wider zone markings)</li>
+          <li>24/7 market — fatigue is real, pick 2 sessions and stick to them</li>
+          <li>Sweeps near funding rate reset (every 8hr) are very reliable</li>
+          <li>SL: 0.15–0.25% behind sweep wick</li>
+          <li>Typical RR achievable: 1:2 to 1:5</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">⚡</div>
+        <div class="card-title">Which is Better for Beginners?</div>
+      </div>
+      <p>
+        <strong style="color:#FFB800;">Gold is more predictable</strong> for beginners. Sweeps are cleaner, sessions are defined, and it follows macro logic. The moves are smoother and zones are more respected.<br><br>
+        <strong style="color:#F7931A;">BTC is more volatile</strong> but offers bigger RR. Sweeps can be more exaggerated, which means you need a slightly wider SL. However, the breakout potential after a sweep is larger.<br><br>
+        <strong style="color:#aab;">Recommendation: Start with Gold. Once consistently profitable, add BTC as a second instrument.</strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="num">🕐</div>
+        <div class="card-title">Best Trading Hours Summary</div>
+      </div>
+      <p>
+        <strong style="color:#FFB800;">Gold:</strong><br>
+        — London Open: 3:00 – 6:00 AM EST ⭐⭐⭐<br>
+        — NY Open: 8:00 – 11:00 AM EST ⭐⭐⭐<br>
+        — London/NY Overlap: 8:00 – 12:00 PM EST ⭐⭐⭐⭐<br>
+        — Avoid: 12 PM – 2 AM EST (low volume, choppy)<br><br>
+        <strong style="color:#F7931A;">Bitcoin:</strong><br>
+        — Morning session: 8:00 – 11:00 AM EST ⭐⭐⭐<br>
+        — Afternoon session: 2:00 – 5:00 PM EST ⭐⭐<br>
+        — Evening session: 7:00 – 10:00 PM EST ⭐⭐⭐<br>
+        — Funding time sweeps: 4 AM, 12 PM, 8 PM UTC ⭐⭐⭐⭐
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══ CHECKLIST ═══ -->
+  <section class="section" id="checklist">
+    <div class="sec-title">PRE-TRADE CHECKLIST</div>
+    <div class="sec-sub">CLICK EACH BOX — ALL MUST BE CHECKED BEFORE ENTRY</div>
+
+    <div class="card" style="padding:0; overflow:hidden;">
+      <ul class="checklist" id="checkList">
+        <li><div class="check-box" onclick="toggle(this)"></div><span>I have marked the 5M swing highs and swing lows for today's session</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>I have drawn clear supply and demand zones on the 5M chart</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>I know the current trend direction using EMA 20 & EMA 50 on 5M</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>I am trading during London or NY session (not Asian session for Gold)</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>There are no major news events in the next 30 minutes</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>Price has clearly SWEPT beyond a swing high or swing low (not just touched)</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>The sweep happened into a valid supply or demand zone</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>I see a rejection candle (engulfing or pin bar) on the 1M chart after the sweep</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>RSI confirms: below 30 for longs, above 70 for shorts (on 1M)</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>Volume spiked on the sweep candle compared to recent candles</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>My stop loss is placed behind the sweep wick (not at the zone edge)</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>My risk is max 1% of account on this trade</span></li>
+        <li><div class="check-box" onclick="toggle(this)"></div><span>My take profit gives at least 1:2 risk-to-reward ratio</span></li>
+      </ul>
+    </div>
+    <button class="reset-btn" onclick="resetChecklist()">↺ RESET CHECKLIST</button>
+
+    <div class="disclaimer" style="margin-top:20px;">
+      If even ONE box is unchecked — <strong>do not take the trade.</strong> The power of this strategy comes from discipline, not frequency. 2–3 perfect setups per week beats 20 mediocre ones.
+    </div>
+  </section>
+
+  <!-- ═══ RULES ═══ -->
+  <section class="section" id="rules">
+    <div class="sec-title">GOLDEN RULES</div>
+    <div class="sec-sub">FOLLOW THESE OR THE STRATEGY WON'T WORK</div>
+
+    <div class="rule-card">
+      <div class="rule-icon">🚫</div>
+      <div>
+        <div class="rule-title">No Sweep = No Trade</div>
+        <div class="rule-desc">This is the #1 rule. If price enters a zone without sweeping liquidity first, the setup is invalid. Do not enter. The sweep is what tells you institutions are involved. Without it, you're guessing.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">💰</div>
+      <div>
+        <div class="rule-title">1% Risk Maximum Per Trade</div>
+        <div class="rule-desc">Never risk more than 1% of your account on a single trade. This strategy has high RR potential — you don't need to risk more. With 1% risk and 1:3 RR, just 4 wins out of 10 trades keeps you profitable.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">⏰</div>
+      <div>
+        <div class="rule-title">Session Discipline</div>
+        <div class="rule-desc">Only trade during high-liquidity sessions. Gold: London and NY opens. BTC: Morning and evening sessions. Trading outside these windows gives you weak sweeps, choppy price, and false signals.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">📰</div>
+      <div>
+        <div class="rule-title">Avoid Major News Events</div>
+        <div class="rule-desc">CPI, NFP, Fed Rate Decisions, FOMC — close all trades 30 minutes before and do not enter new ones. News creates artificial sweeps that immediately reverse again. Use an economic calendar daily.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">🎯</div>
+      <div>
+        <div class="rule-title">Partial Close at TP1</div>
+        <div class="rule-desc">When price hits your first target, close 50% of the position. Move stop loss to break-even. Let the remaining 50% run to TP2. This locks in profit and removes emotional pressure from the trade.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">📓</div>
+      <div>
+        <div class="rule-title">Keep a Trade Journal</div>
+        <div class="rule-desc">Screenshot every trade — entry, SL, TP, and result. Review weekly. After 50 trades you'll clearly see your best and worst setups, best sessions, and best assets. Data beats gut feel every time.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">🧘</div>
+      <div>
+        <div class="rule-title">Max 3 Trades Per Session</div>
+        <div class="rule-desc">This is a quality-over-quantity strategy. If you've taken 3 trades in a session — stop, regardless of whether they won or lost. Overtrading is how this strategy fails. Patience is the edge.</div>
+      </div>
+    </div>
+
+    <div class="rule-card">
+      <div class="rule-icon">🔬</div>
+      <div>
+        <div class="rule-title">Backtest 50 Trades First</div>
+        <div class="rule-desc">Before trading live money, go through historical charts and paper trade 50 setups. Mark every sweep, every zone, every entry. This builds the pattern recognition you need to spot setups in real time without hesitation.</div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ <strong>Risk Warning:</strong> Trading financial instruments involves substantial risk of loss. This strategy is educational only and does not guarantee profits. Past performance does not indicate future results. Only trade with money you can afford to lose. Always use proper risk management.
+    </div>
+  </section>
+
+</main>
+
+<script>
+  function show(id, btn) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toggle(el) {
+    el.classList.toggle('checked');
+    el.textContent = el.classList.contains('checked') ? '✓' : '';
+  }
+
+  function resetChecklist() {
+    document.querySelectorAll('.check-box').forEach(b => {
+      b.classList.remove('checked');
+      b.textContent = '';
+    });
+  }
+</script>
+</body>
+</html>
